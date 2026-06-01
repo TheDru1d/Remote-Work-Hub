@@ -1,0 +1,69 @@
+services:
+  mongodb:
+    image: mongo:8.2.9
+    container_name: remote-work-hub-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - remote-work-hub
+
+  redis:
+    image: redis:latest
+    container_name: remote-work-hub-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - remote-work-hub
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: remote-work-hub-backend
+    ports:
+      - "5000:5000"
+    environment:
+      NODE_ENV: development
+      MONGODB_URI: mongodb://admin:password@mongodb:27017/remote-work-hub?authSource=admin
+      JWT_SECRET: your_jwt_secret_key_here_change_in_production
+      JWT_EXPIRE: 7d
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: admin123
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      - mongodb
+      - redis
+    networks:
+      - remote-work-hub
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: remote-work-hub-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      REACT_APP_API_URL: http://localhost:5000
+      REACT_APP_SOCKET_URL: http://localhost:5000
+    depends_on:
+      - backend
+    networks:
+      - remote-work-hub
+
+volumes:
+  mongodb_data:
+  redis_data:
+
+networks:
+  remote-work-hub:
+    driver: bridge
